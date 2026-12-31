@@ -3,39 +3,81 @@
 [![Rust](https://img.shields.io/badge/Rust-Workspace-black?logo=rust)](https://www.rust-lang.org/)
 [![SQLite](https://img.shields.io/badge/Storage-SQLite-07405E?logo=sqlite)](https://sqlite.org/)
 [![MCP](https://img.shields.io/badge/Protocol-MCP-4B5563)](https://modelcontextprotocol.io/)
-[![GitHub stars](https://img.shields.io/github/stars/scooter-lacroix/Nexus-Memory-System?style=social)](https://github.com/scooter-lacroix/Nexus-Memory-System)
 [![MIT License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+**Give coding agents a memory they can carry into the next session.**
+
+Nexus stores project decisions, observations and session context in local
+SQLite. Supported hooks and wrappers capture activity; recall and the cognition
+runtime turn stored information into context an agent can use. Use the CLI,
+MCP or web interface rather than maintaining a separate memory service for each
+client.
+
+[Try it without installing](#quick-start) · [Installation](INSTALLATION.md) ·
+[Supported integrations](HOOKS.md) · [Architecture](ARCHITECTURE.md) ·
+[Releases](https://github.com/scooter-lacroix/Nexus-Memory-System/releases)
 
 ![Nexus Memory System banner](docs/images/banner.png)
 
-Nexus Memory System gives AI coding agents a shared memory, a bounded subconscious, and a practical way to stay context-aware across sessions without turning your machine into a distributed-systems hobby project.
+## Quick Start
 
-It is a Rust-first, SQLite-backed memory runtime for tools like Claude Code, Codex, Gemini CLI, Qwen, Amp, OpenCode, Droid, and Hermes. Nexus captures useful activity, distills noise into signal, builds semantic recall, and runs bounded background dreaming so your agents can remember what matters and stop forgetting what they just learned.
+**For published v1.3.2:** export `NEXUS_NO_STAR=1` in your shell before
+launching Nexus, including installed commands. This disables that release's
+automatic GitHub repository-star attempt. The isolated demo below sets it
+explicitly for every invocation.
 
-If you want the short version: Nexus makes your agents feel sharper, steadier, and dramatically less forgetful without asking you to ship your workflow into an overbuilt memory platform.
+### Try a memory across two commands
 
-## Why People Notice Nexus
+Start with a small, isolated SQLite database. Store a project decision in
+one process and recall it from another. You don't need to
+install hooks, start the dashboard, or configure an AI provider to try this.
 
-- Always-on memory without requiring a heavyweight external stack
-- Automatic lifecycle capture through hooks, wrappers, and monitor-aware integrations
-- Representation-first recall built from explicit observations, session digests, semantic matches, derived insights, and contradictions
-- Bounded dreaming that reinforces patterns, detects conflicts, and compresses noisy activity into usable memory
-- Provider-flexible generation and embeddings with remote and local runtime options
-- One shared memory layer across CLI, web, MCP, and agent integrations
+Build [v1.3.2](https://github.com/scooter-lacroix/Nexus-Memory-System/releases/tag/v1.3.2)
+with Rust and Cargo on Linux:
 
-This is the part that matters: Nexus does not just log events. It turns activity into something an agent can actually use.
+```bash
+git clone --branch v1.3.2 --depth 1 https://github.com/scooter-lacroix/Nexus-Memory-System.git
+cd Nexus-Memory-System
+cargo build -p nexus-memory --bin nexus
+```
 
-## What Nexus Feels Like
+From the checkout, run the demo in a subshell:
 
-Imagine a coding agent that can:
+```bash
+(
+  set -e
+  demo_dir="$(mktemp -d)"
+  export NEXUS_DATABASE_PATH="$demo_dir/nexus.db"
+  export NEXUS_CONFIG_FILE="$demo_dir/demo.env"
+  export NEXUS_NO_STAR=1
+  export NEXUS_EMBEDDINGS_ENABLED=false
+  export NEXUS_AGENT_ENABLED=false
 
-- remember that you switched providers, fixed the installer, and validated the release
-- recall the right session digest instead of replaying a hundred raw tool events
-- notice that a newer memory contradicts an older assumption
-- answer with the memories it used and explain where they came from
-- keep doing all of that locally, with bounded runtime costs, while you keep working
+  ./target/debug/nexus init
+  ./target/debug/nexus store --agent checkout-demo --category facts \
+    --content "Checkout retry budget is 3 attempts." --labels checkout,retry
+  ./target/debug/nexus recall --agent checkout-demo \
+    --query "retry budget" --format compact
+)
+```
 
-That is the system this repo ships.
+The recall result includes the saved decision, even though it runs in another
+process. `--agent` selects the memory namespace; the CLI's simple recall query
+matches stored text. The example creates only synthetic memory in a temporary
+directory and opts out of the published release's automatic repository-star
+behavior.
+
+### Connect Nexus to your normal workflow
+
+Follow the [Installation Guide](INSTALLATION.md) to install the user-level
+binary, or run directly from the checkout. Review the [hook support guide](HOOKS.md)
+before enabling capture for the agents you use.
+
+Configure generation and embeddings separately when you're ready for semantic
+retrieval, session digests, and background dreaming. The memory store is local;
+remote providers, when selected, can receive the inputs needed for those
+operations. See [Embeddings Guide](docs/guide/embeddings.md) and
+[Cognition Rollout](docs/guide/cognition-rollout.md).
 
 ## The Big Ideas
 
@@ -73,93 +115,45 @@ Nexus supports remote and local generation and embeddings. You can:
 - run local OpenAI-compatible backends through `vLLM`, `LM Studio`, or `llama.cpp`
 - keep local ONNX embeddings if you prefer
 
-## Quick Start
-
-### 1. Clone, build, and install
-
-```bash
-git clone https://github.com/scooter-lacroix/Nexus-Memory-System.git
-cd Nexus-Memory-System
-cargo build --release -p nexus-memory
-./scripts/install.sh --binary ./target/release/nexus
-```
-
-### 2. Initialize storage
-
-```bash
-nexus init
-```
-
-### 3. Store and recall a first memory
-
-```bash
-nexus store \
-  --content "Release validation passed after fixing provider-backed embeddings" \
-  --agent codex \
-  --category session \
-  --labels release,validation,embeddings
-
-nexus recall --agent codex --query "What changed in the release validation work?"
-```
-
-### 4. Install hooks and wrappers
-
-```bash
-nexus hooks install --agent all
-nexus hooks status --verbose
-```
-
-### 5. Inspect the subconscious
-
-```bash
-nexus represent --agent claude-code --query "provider rollout timeline" --introspect
-nexus digest --agent claude-code --session-key <session-key>
-nexus dream --agent claude-code
-```
-
-### 6. Configure providers and embeddings
-
-```bash
-nexus config
-nexus config show
-```
-
-### 7. Start the API and dashboard
-
-```bash
-NEXUS_AGENT_ENABLED=true nexus serve --transport web --port 8768 --agent
-```
-
 ## Fast Examples
 
-### Ask Nexus what actually happened
+With Nexus installed, use `nexus --help` and the subcommand help for your
+version. These are v1.3.2 command names. Use an existing namespace and a query
+that matches your stored context; replace the example agent names as needed.
+
+### Find a stored decision
 
 ```bash
-nexus recall --agent claude-code --query "What changed in the installer and why?"
+nexus recall --agent checkout-demo --query "retry budget" --format compact
 ```
 
-### See the exact memory mix used for recall
+### Assemble a bounded memory representation
+
+Use a namespace with cognition-enriched observations; this command does not
+include every manually stored raw record.
 
 ```bash
-nexus represent --agent claude-code --query "What changed in the installer and why?" --introspect
+nexus representation --agent codex --observer codex \
+  --subject codex --query "retry budget" --max-items 5
 ```
 
-### Pull the latest digest for a session
+### Generate a session digest or run a dream cycle
+
+Configure a generation provider first. These operations can perform inference
+and write derived memories. Replace the session key with one from your capture
+workflow.
 
 ```bash
-nexus digest latest --agent claude-code --session-key <session-key>
+nexus digest --agent codex --session-key "YOUR_SESSION_KEY"
+nexus dream --agent codex
 ```
 
-### Run a manual dream cycle
+### Inspect the evidence lineage of a memory
+
+Use the ID from a stored or derived memory.
 
 ```bash
-nexus dream run --agent claude-code
-```
-
-### Explain where a memory came from
-
-```bash
-nexus lineage show --memory-id <id>
+nexus lineage 1
 ```
 
 ## What Ships
@@ -189,7 +183,7 @@ nexus lineage show --memory-id <id>
 
 ### Operator tooling
 
-- CLI commands for `list`, `recall`, `represent`, `digest`, `dream`, `lineage`, `session`, and migration flows
+- CLI commands for `list`, `recall`, `representation`, `digest`, `dream`, `lineage`, `session`, and migration flows
 - MCP server access to the same cognition layer
 - web agent and observability routes
 - runtime health, digests, recall composition, and job visibility
@@ -299,7 +293,7 @@ That includes OpenAI-compatible local runtimes such as:
 └── Cargo.lock
 ```
 
-## LLM Provider Evaluation
+## Recorded LLM Provider Evaluation
 
 The `nexus eval` command tests an LLM provider against the memory system's core operations: structured extraction, consolidation, and query synthesis. Each aspect is scored out of 200 for a total of 600.
 
@@ -311,11 +305,9 @@ The `nexus eval` command tests an LLM provider against the memory system's core 
 | Groq / `moonshotai/kimi-k2-instruct-0905` | 100 | 80 | 55 | **235 / 600** | EXPERIMENTAL |
 | Groq / `llama-3.3-70b-versatile` | 160 | 155 | 150 | **465 / 600** | ACCEPTABLE |
 
-### Practical picks
-
-- Best overall value: OpenRouter / `arcee-ai/trinity-large-preview:free`
-- Strong structured extraction: Z.ai / `glm-4.5`
-- Best used selectively or after environment-specific validation: Gemini and Groq budget models
+These are project-recorded evaluation results, not a guarantee of current model
+availability or pricing. Run `nexus eval --help` and evaluate the model you
+intend to use.
 
 ## Validation
 
